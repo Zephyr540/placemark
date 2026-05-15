@@ -1,8 +1,10 @@
+import { CoffeeRail } from "app/components/coffee_rail";
 import { Dialogs } from "app/components/dialogs";
 import Drop from "app/components/drop";
+import { EstateSelector } from "app/components/estate_selector";
 import { MapComponent } from "app/components/map_component";
-import { MenuBarPlay } from "app/components/menu_bar";
 import Modes from "app/components/modes";
+import { TileOverlayButton } from "app/components/tile_overlay_button";
 import type PMap from "app/lib/pmap";
 import "styles/globals.css";
 import "core-js/features/array/at";
@@ -15,17 +17,9 @@ import {
 } from "@dnd-kit/core";
 import { restrictToWindowEdges } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
-import {
-  BoxModelIcon,
-  LayoutIcon,
-  MoveIcon,
-  UpdateIcon,
-  ViewHorizontalIcon,
-} from "@radix-ui/react-icons";
-import ContextActions from "app/components/context_actions";
+import { MoveIcon, UpdateIcon } from "@radix-ui/react-icons";
 import { ErrorBoundary } from "app/components/elements";
 import { Keybindings } from "app/components/keybindings";
-import { Legend } from "app/components/legend";
 import Notifications from "app/components/notifications";
 import { BottomPanel, FullPanel, SidePanel } from "app/components/panels";
 import {
@@ -39,12 +33,10 @@ import { useImportFile, useImportString } from "app/hooks/use_import";
 import { DEFAULT_IMPORT_OPTIONS, detectType } from "app/lib/convert";
 import clsx from "clsx";
 import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useAtomCallback } from "jotai/utils";
 import debounce from "lodash/debounce";
 import { Tooltip as T } from "radix-ui";
 import {
   Suspense,
-  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -52,16 +44,10 @@ import {
   useState,
 } from "react";
 import toast from "react-hot-toast";
-import {
-  dialogAtom,
-  splitsAtom,
-  TabOption,
-  tabAtom,
-  themeAtom,
-} from "state/jotai";
+import { dialogAtom, splitsAtom, themeAtom } from "state/jotai";
 import { match } from "ts-pattern";
 import { useSearchParams } from "wouter";
-import { Button, StyledTooltipArrow, TContent } from "./elements";
+import { Button } from "./elements";
 import { FeatureEditorFolder } from "./panels/feature_editor/feature_editor_folder";
 import { Visual } from "./visual";
 
@@ -209,26 +195,30 @@ export function PlacemarkPlay() {
               );
             }}
           >
-            <div className="h-24">
-              <MenuBarPlay />
-              <div
-                className="flex flex-row items-center justify-start overflow-x-auto sm:overflow-visible
-          border-t border-gray-200 dark:border-gray-900 pl-2 h-12"
-              >
-                <Modes replaceGeometryForId={null} />
-                <div className="flex-auto" />
-                <ContextActions />
-                <div className="flex-auto" />
-                <div className="flex items-center space-x-2">
-                  <Visual />
-                </div>
+            {/*
+              Single thin toolbar at the top of the iframe:
+              left  — drawing modes (point / line / polygon / rectangle / circle / route).
+              right — Visual (search + layers + symbolization).
+              The MenuBarPlay (File / Edit / View / Help) is intentionally
+              omitted; menu actions live in the parent coffee-portal app.
+            */}
+            <div
+              className="flex flex-row items-center justify-start
+                overflow-x-auto sm:overflow-visible pl-2 h-12
+                bg-gray-900 border-b border-black/40"
+            >
+              <Modes replaceGeometryForId={null} />
+              <div className="flex-auto" />
+              <div className="flex items-center space-x-2 pr-2">
+                <EstateSelector />
+                <Visual />
               </div>
             </div>
           </ErrorBoundary>
           <div
             className={clsx(
               layout === "VERTICAL" && "flex-col",
-              "flex flex-auto relative border-t border-gray-200 dark:border-gray-900",
+              "flex flex-auto relative",
             )}
           >
             {layout === "HORIZONTAL" ? (
@@ -259,13 +249,17 @@ export function PlacemarkPlay() {
                 <SidePanel />
                 <Resizer side="left" />
                 <Resizer side="right" />
+                <CoffeeRail />
               </>
             ) : layout === "VERTICAL" ? (
               <>
                 <BottomPanel />
                 <BottomResizer />
+                <CoffeeRail />
               </>
-            ) : null}
+            ) : (
+              <CoffeeRail />
+            )}
           </div>
           <Drop />
           <UrlAPI />
@@ -289,44 +283,12 @@ function DraggableMap({
   layout: ResolvedLayout;
   persistentTransform: Transform;
 }) {
-  const [splits, setSplits] = useAtom(splitsAtom);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
     id: "map",
   });
 
   useMapResize(containerRef.current, layout);
-
-  const SELECTED = "bg-gray-100 dark:bg-gray-700 dark:text-gray-100";
-  const UNSELECTED =
-    "dark:bg-black text-gray-300 dark:text-gray-500 hover:text-gray-400";
-
-  const switchToFloating = useAtomCallback(
-    useCallback((get, set) => {
-      set(splitsAtom, {
-        ...get(splitsAtom),
-        layout: "FLOATING",
-      });
-
-      set(tabAtom, TabOption.Table);
-
-      // Size - this is w-64
-      const SIZE = 256;
-      // Distance from screen edge
-      const MARGIN = 32;
-      // Height of the double header
-      const HEADER_HEIGHT = 48 * 2;
-      const transform: Transform = {
-        x: window.innerWidth - SIZE - MARGIN,
-        y: window.innerHeight - SIZE - MARGIN - HEADER_HEIGHT,
-      };
-
-      /**
-       * Push UI to bottom right
-       */
-      set(persistentTransformAtom, transform);
-    }, []),
-  );
 
   return (
     <div
@@ -352,86 +314,15 @@ function DraggableMap({
     >
       <div className="flex-auto relative">
         <MapComponent setMap={setMap} />
+        {/* Floating tile-overlay toggle, anchored bottom-left, replacing
+            the (removed) Mapbox GeolocateControl. */}
+        <TileOverlayButton />
       </div>
-      {layout === "FLOATING" ? null : <Legend />}
-      <div
-        className="top-2 right-2 absolute
-      flex items-center justify-between
-      divide-x divide-gray-300 dark:divide-black
-      rounded-md border border-gray-300 dark:border-black"
-      >
-        <T.Root delayDuration={0}>
-          <T.Trigger asChild>
-            <button
-              type="button"
-              className={clsx(
-                "block p-2 bg-white rounded-l",
-                splits.layout === "AUTO" ? SELECTED : UNSELECTED,
-              )}
-              onClick={() => {
-                setSplits((splits) => {
-                  return {
-                    ...splits,
-                    layout: "AUTO",
-                  };
-                });
-              }}
-            >
-              <LayoutIcon />
-            </button>
-          </T.Trigger>
-          <TContent>
-            <StyledTooltipArrow />
-            Horizontal layout
-          </TContent>
-        </T.Root>
-
-        <T.Root delayDuration={0}>
-          <T.Trigger asChild>
-            <button
-              type="button"
-              className={clsx(
-                "block p-2 bg-white",
-                splits.layout === "FLOATING" ? SELECTED : UNSELECTED,
-              )}
-              onClick={() => {
-                switchToFloating();
-              }}
-            >
-              <BoxModelIcon />
-            </button>
-          </T.Trigger>
-          <TContent>
-            <StyledTooltipArrow />
-            Floating map layout
-          </TContent>
-        </T.Root>
-        <T.Root delayDuration={0}>
-          <T.Trigger asChild>
-            <button
-              type="button"
-              className={clsx(
-                "block p-2 bg-white rounded-r",
-                splits.layout === "VERTICAL" ? SELECTED : UNSELECTED,
-              )}
-              onClick={() => {
-                setSplits((splits) => {
-                  return {
-                    ...splits,
-                    layout: "VERTICAL",
-                  };
-                });
-              }}
-            >
-              <ViewHorizontalIcon />
-            </button>
-          </T.Trigger>
-          <TContent>
-            <StyledTooltipArrow />
-            Vertical layout
-          </TContent>
-        </T.Root>
-      </div>
+      {/* Legend removed in the coffee-portal embed (block colours are
+          self-explanatory from on-map labels). */}
+      {/* Horizontal / Floating / Vertical layout switcher removed in the
+          coffee-portal embed — the iframe stays in HORIZONTAL mode and the
+          CoffeeRail handles panel toggling. */}
       {layout === "FLOATING" ? (
         <button
           className="absolute top-2 left-2 block p-2

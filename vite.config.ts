@@ -2,13 +2,14 @@ import react from "@vitejs/plugin-react";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
+import { estateSavePlugin } from "./dev/estate_save_plugin";
 
 // https://vitejs.dev/config/
 export default defineConfig((env) => ({
   plugins:
     env.mode === "test"
       ? [react(), tsconfigPaths()]
-      : [react(), tsconfigPaths(), nodePolyfills()],
+      : [react(), tsconfigPaths(), nodePolyfills(), estateSavePlugin()],
   worker: {
     format: "es",
     plugins: () => [tsconfigPaths()],

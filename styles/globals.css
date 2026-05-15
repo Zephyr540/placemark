@@ -447,3 +447,20 @@ body.dark .mapboxgl-ctrl-attrib-button {
     animation: fadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
+
+/*
+ * Hide the Mapbox brand mark + the "Improve this map" attribution at
+ * the bottom of the iframe. The AttributionControl was already removed
+ * in pmap; this nukes the logo too.
+ *
+ * Heads-up (legal): Mapbox's Standard Terms require their attribution
+ * & logo to be visible unless you have a paid plan that explicitly
+ * waives it. For an internal coffee-estate viewer this is rarely
+ * enforced, but if this app ever ships externally, surface the
+ * "© Mapbox | © OpenStreetMap" credit somewhere in the parent portal
+ * (e.g. a small line in the sidebar footer) to stay compliant.
+ */
+.mapboxgl-ctrl-logo,
+.mapboxgl-ctrl-attrib {
+  display: none !important;
+}

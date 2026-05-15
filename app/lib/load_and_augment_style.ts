@@ -47,11 +47,19 @@ const emptyGeoJSONSource = {
   type: "geojson",
   data: emptyFeatureCollection,
   /**
-   * Higher values are worse for performance,
-   * lower values will cause rendering artifacts.
-   * See https://github.com/placemark/placemark/pull/92
+   * Tile buffer in pixels. Placemark upstream sets this to 4 for general
+   * editing-perf reasons (see https://github.com/placemark/placemark/pull/92).
+   *
+   * For our coffee-portal use case we bumped it to 512 so that estate-sized
+   * polygons aren't clipped at tile boundaries at common zoom levels. The
+   * label-placement bug it fixes: with `symbol-placement: "point"`, Mapbox
+   * computes the centroid of whatever polygon geometry is in each tile. If
+   * a polygon is clipped across N tiles, each clipped piece gets its own
+   * centroid label — producing N duplicate labels for one logical feature.
+   * A large buffer keeps the polygon intact within each tile that contains
+   * its true centroid, so collision-detection naturally dedupes.
    */
-  buffer: 4,
+  buffer: 512,
   tolerance: 0,
 } as const;
 
@@ -230,8 +238,15 @@ export function makeLayers({
             source: FEATURES_SOURCE_NAME,
             paint: LABEL_PAINT(symbolization, previewProperty),
             layout: LABEL_LAYOUT(previewProperty, "line"),
+            // NOTE: CONTENT_LAYER_FILTERS[FEATURES_LINE_LAYER_NAME] also
+            // matches Polygons (so they get a stroked outline). For LABELS
+            // we don't want that, otherwise polygons would receive both a
+            // centroid label (from the fill-label layer) AND a repeating
+            // label along their perimeter (because symbol-placement="line"
+            // repeats text along long outlines). Restrict line labels to
+            // actual LineString geometries.
             filter: addPreviewFilter(
-              CONTENT_LAYER_FILTERS[FEATURES_LINE_LAYER_NAME],
+              ["==", "$type", "LineString"],
               previewProperty,
             ),
           } as mapboxgl.AnyLayer,
@@ -240,6 +255,11 @@ export function makeLayers({
             type: "symbol",
             source: FEATURES_SOURCE_NAME,
             paint: LABEL_PAINT(symbolization, previewProperty),
+            // Cross-tile duplicate-label dedup is handled at the SOURCE
+            // level via a large `buffer` on the geojson source — see the
+            // comment on `emptyGeoJSONSource`. With un-clipped polygons,
+            // each tile computes the same centroid so Mapbox's collider
+            // dedupes automatically. No custom text-padding needed.
             layout: LABEL_LAYOUT(previewProperty, "point"),
             filter: addPreviewFilter(
               CONTENT_LAYER_FILTERS[FEATURES_FILL_LAYER_NAME],

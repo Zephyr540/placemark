@@ -196,7 +196,8 @@ export const Resizer = memo(function ResizerInner({ side }: { side: Side }) {
         bg-white"
         />
       </button>
-      {showPanel ? null : <PanelToggle side={side} />}
+      {/* PanelToggle (chevron expand button) removed in the coffee-portal
+          embed — the CoffeeRail handles all panel open/close toggling. */}
     </>
   );
 });

@@ -150,22 +150,15 @@ export default class PMap {
 
     map.addControl(this.overlay as any);
 
-    map.addControl(
-      new mapboxgl.GeolocateControl({
-        showUserLocation: false,
-        showAccuracyCircle: false,
-        positionOptions: {
-          enableHighAccuracy: true,
-        },
-      }),
-      controlsCorner,
-    );
+    // GeolocateControl removed in the coffee-portal embed — its slot
+    // (bottom-left) is now occupied by our TileOverlayButton, which
+    // toggles the loaded estate's XYZ overlay. The geolocate gesture
+    // isn't useful for an estate viewer pinned to a fixed AOI.
     map.addControl(new mapboxgl.NavigationControl({}), controlsCorner);
-    map.addControl(
-      new mapboxgl.AttributionControl({
-        compact: true,
-      }),
-    );
+    // AttributionControl (the bottom-right "i" button) removed in the
+    // coffee-portal embed. Mapbox terms require attribution be visible
+    // somewhere in production — if you ship this externally, surface
+    // Mapbox + Esri credits in the parent app's About page instead.
     map.getCanvas().style.cursor = CURSOR_DEFAULT;
     map.on("click", this.onClick);
     map.on("mousedown", this.onMapMouseDown);
@@ -179,6 +172,42 @@ export default class PMap {
     map.on("touchstart", this.onMapTouchStart);
     map.on("touchmove", this.onMapTouchMove);
     map.on("touchend", this.onMapTouchEnd);
+
+    // Middle-mouse-button panning. Mapbox-GL's built-in dragPan only
+    // listens to button 0 (left), which is hijacked by drawing modes,
+    // so users can't pan once they pick a tool. Bind middle-button
+    // mousedown on the canvas to drive map.panBy() until release —
+    // gives the QGIS / Google Earth muscle memory of "middle-click
+    // and drag to navigate" regardless of the active drawing mode.
+    const canvas = map.getCanvas();
+    let panLast: { x: number; y: number } | null = null;
+    const onMiddleDown = (e: MouseEvent) => {
+      if (e.button !== 1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      panLast = { x: e.clientX, y: e.clientY };
+      canvas.style.cursor = "grabbing";
+    };
+    const onMiddleMove = (e: MouseEvent) => {
+      if (!panLast) return;
+      const dx = e.clientX - panLast.x;
+      const dy = e.clientY - panLast.y;
+      panLast = { x: e.clientX, y: e.clientY };
+      map.panBy([-dx, -dy], { duration: 0, animate: false });
+    };
+    const onMiddleUp = (e: MouseEvent) => {
+      if (e.button !== 1 || !panLast) return;
+      panLast = null;
+      canvas.style.cursor = CURSOR_DEFAULT;
+    };
+    // Also suppress the IE/Windows middle-click autoscroll cursor.
+    const onMiddleAuxClick = (e: MouseEvent) => {
+      if (e.button === 1) e.preventDefault();
+    };
+    canvas.addEventListener("mousedown", onMiddleDown);
+    window.addEventListener("mousemove", onMiddleMove);
+    window.addEventListener("mouseup", onMiddleUp);
+    canvas.addEventListener("auxclick", onMiddleAuxClick);
 
     this.presenceMarkers = new Map();
     this.lastSymbolization = symbolization;

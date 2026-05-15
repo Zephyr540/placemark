@@ -65,7 +65,7 @@ export const layerConfigAtom = atom<LayerConfigMap>(
     [
       layerId,
       {
-        ...LAYERS.MONOCHROME,
+        ...LAYERS.SATELLITE,
         at: "a0",
         opacity: 1,
         tms: false,
@@ -132,9 +132,9 @@ type PanelLayout = "AUTO" | "FLOATING" | "VERTICAL";
 export const splitsAtom = atom<Splits>({
   layout: "AUTO",
   bottom: 500,
-  rightOpen: true,
+  rightOpen: false,
   right: 320,
-  leftOpen: true,
+  leftOpen: false,
   left: 200,
 });
 
@@ -335,4 +335,13 @@ export const routeTypeAtom = atomWithStorage<ROUTE_TYPE>(
   ROUTE_TYPE.WALKING,
 );
 
-export const themeAtom = atomWithStorage<'light' | 'dark'>('theme', 'light');
+// storage key bumped to "theme-v2" so we drop any previously-persisted 'light'
+// preference from before the dark default rolled out.
+export const themeAtom = atomWithStorage<'light' | 'dark'>('theme-v2', 'dark');
+
+/**
+ * The estate currently loaded onto the map (null before any Load click).
+ * EstateSelector writes this after a successful import. Other components
+ * (e.g. TileOverlayButton) read it to know which overlay to show.
+ */
+export const loadedEstateIdAtom = atom<string | null>(null);
