@@ -451,15 +451,32 @@ export function FILL_PAINT(
   symbolization: ISymbolization,
   exp = false,
 ): mapboxgl.FillPaint {
+  // Base opacity for this feature (per-feature `fill-opacity` from
+  // KML simplestyle, falling back to the symbolization default).
+  const baseOpacity = asNumberExpression({
+    symbolization,
+    part: "fill-opacity",
+    defaultValue:
+      typeof symbolization.defaultOpacity === "number"
+        ? symbolization.defaultOpacity
+        : 0.3,
+  });
   return {
-    "fill-opacity": asNumberExpression({
-      symbolization,
-      part: "fill-opacity",
-      defaultValue:
-        typeof symbolization.defaultOpacity === "number"
-          ? symbolization.defaultOpacity
-          : 0.3,
-    }),
+    /*
+     * `fill-opacity` switches between the resting opacity and a higher
+     * "hovered" value of 0.75 when the feature's hover state is true.
+     * The coffee-portal's hover-bridge toggles that state via
+     * `map.setFeatureState({...}, {hover: true|false})` on a timer to
+     * produce a breathing effect. The companion `fill-opacity-transition`
+     * makes each toggle fade smoothly instead of jumping.
+     */
+    "fill-opacity": [
+      "case",
+      ["==", ["feature-state", "hover"], true],
+      0.75,
+      baseOpacity,
+    ] as mapboxgl.Expression,
+    "fill-opacity-transition": { duration: 600 },
     "fill-color": handleSelected(
       asColorExpression({ symbolization, part: "fill" }),
       exp,

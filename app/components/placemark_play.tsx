@@ -1,3 +1,4 @@
+import { CoffeeHoverBridge } from "app/components/coffee_hover_bridge";
 import { CoffeeRail } from "app/components/coffee_rail";
 import { Dialogs } from "app/components/dialogs";
 import Drop from "app/components/drop";
@@ -268,6 +269,10 @@ export function PlacemarkPlay() {
             <Keybindings />
           </Suspense>
           <Notifications />
+          {/* Listens for hover postMessages from the coffee-portal
+              parent and pulses the corresponding block polygon. Returns
+              null — pure side-effect component. */}
+          <CoffeeHoverBridge />
         </MapContext.Provider>
       </T.Provider>
     </main>
